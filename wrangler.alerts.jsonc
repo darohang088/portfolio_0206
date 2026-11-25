@@ -1,0 +1,6 @@
+{
+  "name": "hangdaro-alerts",
+  "main": "worker/alerts.ts",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true
+}
