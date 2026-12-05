@@ -4099,6 +4099,8 @@ function updateBubbles() {
 
 // ---- player ----
 let hero = null;
+// walking back (S / joystick down): the way you walk is fixed when you start, so the hero turns round and the camera swings behind without spinning
+function backLock(jy) { if (jy < -0.3) { if (P.lockCam == null) P.lockCam = P.camYaw; } else P.lockCam = null; return P.lockCam != null ? P.lockCam : P.camYaw; }
 const P = { bag: [], look: null, medal: null, eatT: 0, x: 0, z: 40, yaw: Math.PI, ride: null, money: 0, got: 0, camYaw: Math.PI, dest: null, boost: 0, y: 0, vy: 0, run: false, dustT: 0, stam: 1, xp: 0 };
 function buildHero() { if (hero && hero.g.parent) hero.g.parent.remove(hero.g); NO_BAKE = true; hero = makeChar(P.look || TRAV[trav]); NO_BAKE = false; city.add(hero.g);
   if (P.medal) { const rb = new T.Mesh(geo('ribbon', () => new T.TorusGeometry(0.3, 0.035, 6, 20, Math.PI)), smat(0xd8262e, 0.7)); rb.position.set(0, 1.95, 0.12); rb.rotation.set(0.35, 0, Math.PI); hero.g.add(rb); const md = new T.Mesh(geo('medal', () => { const c = new T.CylinderGeometry(0.13, 0.13, 0.03, 20); c.rotateX(Math.PI / 2); return c; }), new T.MeshStandardMaterial({ color: P.medal, metalness: 0.7, roughness: 0.25 })); md.position.set(0, 1.62, 0.33); hero.g.add(md); }
@@ -4148,7 +4150,14 @@ function action() {
   P.money -= cost; v.paid = true; P.ride = v; v.g.add(hero.g);
   hero.g.position.set(...v.seat); hero.g.rotation.set(0, 0, 0); sitPoseOf(hero, true); rideArms(hero); hero.helmet.visible = v.type === 'moto';
   say(v.type === 'moto' ? 'ជួលម៉ូតូ  MOTO RENT' : 'TUK-TUK', v.type === 'moto' ? 'Here are the keys. Wear your helmet, and park at the blue P signs!' : 'Hop on! You drive, I will enjoy the view.', 3);
+  driveTip();
   updateHud();
+}
+// first rides: how the easy steering works
+function driveTip() {
+  let n = 0; try { n = +localStorage.getItem('tripquest.drivetip') || 0; } catch (e) {} if (n >= 2) return;
+  try { localStorage.setItem('tripquest.drivetip', n + 1); } catch (e) {}
+  setTimeout(() => say(LANG === 'km' ? 'របៀបបើកបរ' : 'HOW TO DRIVE', LANG === 'km' ? 'រុញយ៉ាវស្ទីក ទៅទិសដែលចង់ទៅ ម៉ូតូនឹងបត់ និងបើកដោយខ្លួនឯង។ ទាញចុះក្រោម ដើម្បីបត់ត្រឡប់ក្រោយ។ លែងដៃ ដើម្បីឈប់។' : 'Push the joystick (or WASD) the way you want to go. It steers and speeds up by itself. Pull back to turn round. Let go to stop.', 6), 3200);
 }
 // ---- riding along on a passing tuk-tuk or moto ----
 const HITCH_FARE = { tuk: 2000, moto: 1500 };
@@ -4251,25 +4260,34 @@ function stepCity(dt) {
     setText($('modePill'), c.type === 'tuk' ? 'Tuk-tuk passenger' : 'Moto passenger');
   } else if (P.ride) {
     const v = P.ride;
-    v.v += jy * v.accel * dt; v.v -= v.v * (jy ? 0.5 : 1.6) * dt; v.v = clamp(v.v, -6, v.max * boost);
+    // easy driving: push the stick (or WASD) the way you want to go on screen; gas and steering follow by themselves.
+    // pull back to turn round (a U-turn); against a wall it backs out first
+    const cy = backLock(jy), dmx = Math.sin(cy) * jy - Math.cos(cy) * jx, dmz = Math.cos(cy) * jy + Math.sin(cy) * jx, dmag = Math.min(1, Math.hypot(dmx, dmz));
+    let thr = 0, stT = 0;
+    if (dmag > 0.15) {
+      const d = angDiff(Math.atan2(dmx, dmz), v.yaw);
+      if ((v.hit || 0) > 0 && Math.abs(d) > 1.3) { thr = -0.7 * dmag; stT = clamp(d * 1.6, -1, 1); }
+      else { thr = dmag * clamp(Math.cos(d) * 1.2, 0.35, 1); stT = -clamp(d * 1.6, -1, 1); }
+    }
+    v.v += thr * v.accel * dt; v.v -= v.v * (thr ? 0.5 : 1.6) * dt; v.v = clamp(v.v, -6, v.max * boost);
     // steering eases in and out (no snapping), and turns a little wider at high speed
-    v.st = (v.st || 0) + (jx - (v.st || 0)) * (1 - Math.exp(-(Math.abs(jx) > Math.abs(v.st || 0) ? 5 : 8) * dt));
+    v.st = (v.st || 0) + (stT - (v.st || 0)) * (1 - Math.exp(-(Math.abs(stT) > Math.abs(v.st || 0) ? 5 : 8) * dt));
     v.yaw += -v.st * v.turn * dt * clamp(v.v / 6, -1, 1) * (1 - 0.3 * clamp((Math.abs(v.v) - 10) / 14, 0, 1));
     fx = Math.sin(v.yaw); fz = Math.cos(v.yaw);
     const wantX = v.x + fx * v.v * dt, wantZ = v.z + fz * v.v * dt;
     [v.x, v.z] = collideVeh(v, wantX, wantZ, v.yaw);
-    if (Math.hypot(v.x - wantX, v.z - wantZ) > 0.05) v.v *= 0.6;
+    if (Math.hypot(v.x - wantX, v.z - wantZ) > 0.05) { v.v *= 0.6; v.hit = 0.8; } else v.hit = (v.hit || 0) - dt;
     const bump = clamp(Math.abs(v.v) / 6, 0, 1) * 0.025;
     v.g.position.set(v.x, bump * (1 + Math.sin(elapsed * 13) * 0.6 + Math.sin(elapsed * 7.3) * 0.4), v.z); v.g.rotation.y = v.yaw;
     v.lean = (v.lean || 0) + (-v.st * clamp(Math.abs(v.v) / 14, 0, 1) * (v.type === 'moto' ? 0.3 : 0.05) - (v.lean || 0)) * (1 - Math.exp(-6 * dt));
-    v.g.rotation.z = v.lean; v.g.rotation.x = -clamp(jy * v.v / 60, -0.03, 0.03);
+    v.g.rotation.z = v.lean; v.g.rotation.x = -clamp(thr * v.v / 60, -0.03, 0.03);
     v.wheels.forEach(w => w.rotation.x += v.v * dt / 0.6);
     P.x = v.x; P.z = v.z; P.yaw = v.yaw;
-    if (camFree()) P.camYaw += angDiff(v.yaw, P.camYaw) * (1 - Math.exp(-2.8 * dt));
+    if (camFree()) P.camYaw += angDiff(v.yaw, P.camYaw) * (1 - Math.exp(-(P.lockCam != null ? 2.2 : 2.8) * dt));
     [camDist, camH] = v.cam;
     if (Math.abs(camera.fov - 58) > 0.1) { camera.fov += (58 - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
   } else {
-    const cf = [Math.sin(P.camYaw), Math.cos(P.camYaw)], cr = [-Math.cos(P.camYaw), Math.sin(P.camYaw)];
+    const cy = backLock(jy), cf = [Math.sin(cy), Math.cos(cy)], cr = [-Math.cos(cy), Math.sin(cy)];
     const mx = cf[0] * jy + cr[0] * jx, mz = cf[1] * jy + cr[1] * jx, rawMag = Math.min(1, Math.hypot(mx, mz)), mag = P.seat || ACT.cur ? 0 : rawMag; P.moving = mag > 0.08;
     if (P.seat && rawMag > 0.4 && P.seat.t > 0.7) standUp();
     const running = (P.run || keys.run) && mag > 0.2 && P.stam > 0, air = P.y > 0.01 || P.vy > 0;
@@ -4280,7 +4298,7 @@ function stepCity(dt) {
       const sp = (TRAV[trav].name === 'Foodie' ? 9 : 7.5) * mag * boost * (running ? 1.8 : 1);
       [P.x, P.z] = collide(P.x + Math.sin(P.yaw) * sp * dt, P.z + Math.cos(P.yaw) * sp * dt, 0.7);
       if (!air) walkPhase += dt * 9 * mag * boost * (running ? 1.75 : 1);
-      if (jy > -0.3 && camFree()) P.camYaw += angDiff(P.yaw, P.camYaw) * (1 - Math.exp(-1.6 * dt));
+      if (camFree()) P.camYaw += angDiff(P.yaw, P.camYaw) * (1 - Math.exp(-(P.lockCam != null ? 3.2 : 1.6) * dt));
       if (running && !air && (P.dustT -= dt) <= 0) { P.dustT = 0.07; puff(P.x - Math.sin(P.yaw) * 0.6 + rnd(-0.3, 0.3), P.z - Math.cos(P.yaw) * 0.6 + rnd(-0.3, 0.3), -Math.sin(P.yaw) * 2, -Math.cos(P.yaw) * 2); }
     } else walkPhase *= 0.85;
     // jump physics
@@ -4455,7 +4473,7 @@ function rentPay() {
   rentButtons([["Let's ride!", () => {
     closeRent();
     const v = addVeh('moto', SHOP_OUT[0], SHOP_OUT[1], SHOP_OUT[2], 0, rentPick); v.paid = true; v.rented = true;
-    P.ride = v; v.g.add(hero.g); hero.g.position.set(...v.seat); hero.g.rotation.set(0, 0, 0); sitPoseOf(hero, true); rideArms(hero); hero.helmet.visible = true;
+    P.ride = v; driveTip(); v.g.add(hero.g); hero.g.position.set(...v.seat); hero.g.rotation.set(0, 0, 0); sitPoseOf(hero, true); rideArms(hero); hero.helmet.visible = true;
     P.camYaw = v.yaw; updateHud(); say('SOKHA', 'Drive safely! សូមធ្វើដំណើរដោយសុវត្ថិភាព!', 3);
   }]]);
 }
@@ -5413,7 +5431,7 @@ function stepStation(dt) {
   const h = PP.hero; if (!h) return;
   const jx = clamp(joy.x + (keys.right ? 1 : 0) - (keys.left ? 1 : 0), -1, 1);
   const jy = clamp(joy.y + (keys.up ? 1 : 0) - (keys.back ? 1 : 0), -1, 1);
-  const cf = [Math.sin(P.camYaw), Math.cos(P.camYaw)], cr = [-Math.cos(P.camYaw), Math.sin(P.camYaw)];
+  const cy = backLock(jy), cf = [Math.sin(cy), Math.cos(cy)], cr = [-Math.cos(cy), Math.sin(cy)];
   const mx = cf[0] * jy + cr[0] * jx, mz = cf[1] * jy + cr[1] * jx, mag = Math.min(1, Math.hypot(mx, mz));
   const running = (P.run || keys.run) && mag > 0.2;
   if (mag > 0.08) {
@@ -5424,7 +5442,7 @@ function stepStation(dt) {
     [x, z] = pushRects(x, z, 0.6, PP.rects);
     P.x = clamp(x, -45, 45); P.z = clamp(z, -11.5, 26);
     walkPhase += dt * 9 * mag * (running ? 1.75 : 1);
-    if (jy > -0.3 && camFree()) P.camYaw += angDiff(P.yaw, P.camYaw) * (1 - Math.exp(-1.6 * dt));
+    if (camFree()) P.camYaw += angDiff(P.yaw, P.camYaw) * (1 - Math.exp(-(P.lockCam != null ? 3.2 : 1.6) * dt));
   } else walkPhase *= 0.85;
   const sw = Math.sin(walkPhase) * (running ? 1.05 : 0.7);
   PP.gA = (PP.gA || 0) + ((mag > 0.08 ? 1 : 0) - (PP.gA || 0)) * (1 - Math.exp(-10 * dt)); PP.rk = (PP.rk || 0) + ((running ? 1 : 0) - (PP.rk || 0)) * (1 - Math.exp(-8 * dt)); gait(h, walkPhase, PP.rk, PP.gA);
