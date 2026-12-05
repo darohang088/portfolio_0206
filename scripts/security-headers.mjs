@@ -21,8 +21,14 @@ async function walk(dir) {
       .map(m => `'sha256-${createHash('sha256').update(m[2]).digest('base64')}'`))];
     const route = '/' + relative(root, path).replaceAll('\\', '/');
     const exceptions = route === '/test.html' ? '; frame-src https: http://localhost:* http://127.0.0.1:*' : '';
-    const connect = route === '/khqr.html' ? "'self' https:" : "'self'";
-    const policy = `default-src 'self'; script-src 'self' ${hashes.join(' ')}; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ${connect}; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'${exceptions}`;
+    // Trip Quest (public/play/trip-quest) loads three.js from CDNs, Google Fonts, and its Supabase project for online play.
+    const tripQuest = route.startsWith('/play/trip-quest/');
+    const supabase = 'hicylfouxbaoahrxkbcq.supabase.co';
+    const scriptHosts = tripQuest ? ' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com' : '';
+    const styleHosts = tripQuest ? ' https://fonts.googleapis.com' : '';
+    const fontHosts = tripQuest ? ' https://fonts.gstatic.com' : '';
+    const connect = route === '/khqr.html' ? "'self' https:" : tripQuest ? `'self' https://${supabase} wss://${supabase}` : "'self'";
+    const policy = `default-src 'self'; script-src 'self'${scriptHosts} ${hashes.join(' ')}; script-src-attr 'none'; style-src 'self' 'unsafe-inline'${styleHosts}; img-src 'self' data: blob:; font-src 'self'${fontHosts}; connect-src ${connect}; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'${exceptions}`;
     const aliases = new Set([route, route.replace(/\/index\.html$/, '/') || '/', route.replace(/\.html$/, '')]);
     if (route === '/install.html') aliases.add('/i/*');
     for (const alias of aliases) rules.push(alias, `  Content-Security-Policy: ${policy}`, '');

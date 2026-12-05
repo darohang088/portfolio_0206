@@ -249,13 +249,20 @@ function Unlock({ onUnlock, check }: { onUnlock: () => void; check: () => Promis
         if (!value || busy) return;
         setBusy(true);
         setError("");
-        const { data } = await api("/api/session", { method: "POST", body: JSON.stringify({ password: value }) });
+        try {
+        const { status, data } = await api("/api/session", { method: "POST", body: JSON.stringify({ password: value }) });
         setValue("");
+        if (status === 401) return setError(t("Password not recognized. Check your password and try again."));
         const r = data.ok ? await check() : data.error ?? "Sign in failed.";
         setBusy(false);
         if (r === "wrong") return setError(t("Wrong password. Try again."));
         if (r !== "ok") return setError(r);
         onUnlock();
+        } catch {
+          setError(t("Couldn't reach the server. Check your connection and try again."));
+        } finally {
+          setBusy(false);
+        }
       }}
     >
       <span className="pin-icon" aria-hidden="true">
@@ -263,11 +270,12 @@ function Unlock({ onUnlock, check }: { onUnlock: () => void; check: () => Promis
       </span>
       <h3>{t("Owner only")}</h3>
       <p>{t("Enter your owner password to share builds. Your session expires after one hour.")}</p>
-      <input type="password" autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} placeholder={t("Upload password")} aria-label={t("Upload password")} autoFocus />
+      <label className="bs-password-label" htmlFor="owner-password">{t("Owner password")}</label>
+      <input id="owner-password" required aria-invalid={Boolean(error)} aria-describedby="owner-password-error" type="password" autoComplete="current-password" value={value} onChange={(e) => setValue(e.target.value)} placeholder={t("Upload password")} aria-label={t("Upload password")} autoFocus />
       <button className="btn btn-gold" type="submit" disabled={busy}>
         {t(busy ? "Checking…" : "Unlock ▶")}
       </button>
-      <p className="pin-msg" role="alert">
+      <p id="owner-password-error" className="pin-msg" role="alert">
         {error}
       </p>
     </form>

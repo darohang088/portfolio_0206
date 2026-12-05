@@ -19,7 +19,7 @@ export default function Page() {
       <main>
         <section className="block">
           <div className="wrap">
-            <PageHead back eyebrow="Tools · Build Share" title="Build share" lede="Drop a test APK and get a short link with a QR code. Testers get a clean page with the app icon, version and a Download button. Links expire on their own." />
+            <PageHead back eyebrow="Tools · Build Share" title="Build share" lede="Share a test APK with a download link and QR code. Choose when it expires, then send it to your testers." />
             <BuildShare />
           </div>
         </section>

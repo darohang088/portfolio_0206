@@ -11,7 +11,7 @@ export default function Inventory() {
       <div className="wrap">
         <div className="head" data-reveal>
           <p className="eyebrow">{t("Inventory")}</p>
-          <h2>{t("Equipped skills")}</h2>
+          <h2>{t("Technical skills")}</h2>
         </div>
         <div className="inv" data-reveal>
           {skills.map((s) => (

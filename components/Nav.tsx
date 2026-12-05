@@ -6,14 +6,15 @@ import { useLang } from "@/lib/i18n";
 import { profile } from "@/data/profile";
 
 const LINKS: { href: string; label: string; page?: boolean }[] = [
-  { href: "#quests", label: "Quests" },
+  { href: "#quests", label: "Experience" },
   { href: "#trophies", label: "Trophies" },
-  { href: "#apps", label: "My App" },
-  { href: "#inventory", label: "Inventory" },
+  { href: "#apps", label: "Projects" },
+  { href: "#inventory", label: "Skills" },
   { href: "#blogs", label: "Blogs" },
   { href: "#contact", label: "Contact" },
   { href: "/tools", label: "Tools", page: true },
-  { href: "/theme", label: "Theme", page: true },
+  { href: "/course", label: "Course", page: true },
+  { href: "/arcade", label: "Arcade", page: true },
 ];
 
 // On other pages (like an app's detail page) the links point back to sections of the home page.
@@ -31,7 +32,8 @@ export default function Nav({ home = true }: { home?: boolean }) {
     const path = window.location.pathname;
     // Tools and every tool inside it light up "Tools".
     if (/^\/(tools|dynamic-links|test|apk|apk-diff|khqr|qr|fingerprint|permissions|json|share|encode|proguard|git|icons|apks|retrace|16kb|play-check|listing-check|remove-bg)(\/|$)/.test(path)) return setActive("/tools");
-    if (path.startsWith("/theme")) return setActive("/theme");
+    if (path.startsWith("/course")) return setActive("/course");
+    if (path.startsWith("/arcade")) return setActive("/arcade");
     if (path.startsWith("/apps")) return setActive("#apps");
     if (path.startsWith("/blog")) return setActive("#blogs");
     const ids = LINKS.filter((l) => !l.page).map((l) => l.href);
@@ -82,11 +84,15 @@ export default function Nav({ home = true }: { home?: boolean }) {
   return (
     <header className={`nav${open ? " open" : ""}`}>
       <div className="wrap nav-row">
-        <a className="brand" href={`${base}#top`} aria-label={t("{name}, back to top", { name: profile.name })}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="avatar" src="/daro-avatar.png" alt="" width={40} height={40} />
-          {profile.name}
-        </a>
+        <div className="brand">
+          <a className="brand-avatar" href="/theme" aria-label={t("Theme")} title={t("Theme")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="avatar" src="/daro-avatar.png" alt="" width={40} height={40} />
+          </a>
+          <a className="brand-name" href={`${base}#top`} aria-label={t("{name}, back to top", { name: profile.name })}>
+            {profile.name}
+          </a>
+        </div>
         <ul className="links" id="links">
           {LINKS.map((l) => (
             <li key={l.href}>

@@ -9,13 +9,14 @@ import { HttpError, readJson, requireSameOrigin, validSecret, matchesSecret, ses
 //   UPLOAD_SECRET       the password for uploading builds
 
 import { handleBuilds, sweep, type BuildEnv } from "./builds";
+import { handleCourseStatus, type CourseEnv } from "./course";
 
 // Cloudflare's rate limiting binding (see "ratelimits" in wrangler.jsonc).
 interface RateLimit {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-interface Env extends BuildEnv {
+interface Env extends BuildEnv, CourseEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
   RL_CHAT?: RateLimit;
   RL_BUILDS?: RateLimit;
@@ -157,6 +158,10 @@ const isOwnerCall = (request: Request, url: URL) => request.headers.has("authori
 async function route(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/") && !["GET", "HEAD"].includes(request.method)) requireSameOrigin(request);
+    if (url.pathname === "/api/course/status") {
+      if (await tooMany(env.RL_BUILDS, request, "course")) return slowDown();
+      return handleCourseStatus(request, env);
+    }
     if (url.pathname === "/api/session") {
       if (await tooMany(env.RL_OWNER, request, "owner")) return slowDown();
       if (!validSecret(env.UPLOAD_SECRET)) throw new HttpError(503, "Owner access requires a secret of at least 32 characters.");

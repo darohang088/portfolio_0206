@@ -36,11 +36,11 @@ export default function Hero() {
         </h1>
         <TypedRoles roles={profile.roles} />
         <div className="cta-row">
-          <a className="btn btn-gold" href="#quests">
-            {t("Start quest log")}
+          <a className="btn btn-gold" href="#apps">
+            {t("View projects")}
           </a>
           <a className="btn btn-ghost" href="#contact">
-            {t("Team up")}
+            {t("Contact me")}
           </a>
         </div>
       </div>

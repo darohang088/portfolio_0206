@@ -16,7 +16,7 @@ export default function QuestLog() {
       <div className="wrap">
         <div className="head" data-reveal>
           <p className="eyebrow">{t("Quest log")}</p>
-          <h2>{t("Where I leveled up")}</h2>
+          <h2>{t("Work experience")}</h2>
         </div>
         <ol className="quests">
           {experience.map((c) => (
