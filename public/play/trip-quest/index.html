@@ -358,6 +358,7 @@ body.city .talk.show{transform:translateY(0)}
 html,body{height:100%;height:100dvh;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button{touch-action:manipulation}
 .pads button,.stick{touch-action:none}
+.stick{transition:translate .18s ease-out,opacity .2s}.stick.on{transition:opacity .2s;opacity:1;border-color:#fff3d6}.stick.on .knob{background:rgba(242,199,107,.45)}
 /* the joystick keeps its round shape; the action button shrinks and wraps instead */
 .stick{flex:none}.btns{flex:0 1 auto;margin-left:12px}#act{max-width:100%}#act small{white-space:normal;line-height:1.15}
 /* overlays scroll when taller than the screen, and stay centred when they fit */
@@ -5563,13 +5564,38 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM') { if (!$('mapOv').hidden) { hide('mapOv'); paused = false; } else openMap(); }
 });
 addEventListener('keyup', e => { if (kmap[e.code]) keys[kmap[e.code]] = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.run = false; });
+// joystick: press it, or put your thumb down anywhere on the lower-left of the screen and it jumps under your thumb.
+// A small dead zone stops drifting, and if your thumb slides past the edge the stick follows it instead of losing you.
+const STICK = { id: null, ox: 0, oy: 0, tx: 0, ty: 0 };
 {
-  const st = $('stick'), kn = $('knob'); let id = null;
-  const move = e => { const r = st.getBoundingClientRect(), R = r.width * 0.36; let dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } kn.style.transform = `translate(${dx}px,${dy}px)`; joy.x = dx / R; joy.y = -dy / R; };
-  st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); move(e); e.preventDefault(); });
-  st.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
-  const end = e => { if (e.pointerId !== id) return; id = null; joy.x = joy.y = 0; kn.style.transform = ''; };
-  st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+  const st = $('stick'), kn = $('knob');
+  const rest = () => { const r = st.getBoundingClientRect(); return [r.left + r.width / 2 - STICK.tx, r.top + r.height / 2 - STICK.ty, r.width]; };
+  const place = () => { st.style.translate = STICK.tx || STICK.ty ? `${STICK.tx}px ${STICK.ty}px` : ''; };
+  const move = e => {
+    const w = st.getBoundingClientRect().width, R = Math.max(46, w * 0.42);
+    let dx = e.clientX - STICK.ox, dy = e.clientY - STICK.oy, d = Math.hypot(dx, dy);
+    if (d > R * 1.35) { const k = (d - R * 1.35) / d; STICK.ox += dx * k; STICK.oy += dy * k; STICK.tx += dx * k; STICK.ty += dy * k; place(); dx = e.clientX - STICK.ox; dy = e.clientY - STICK.oy; d = Math.hypot(dx, dy); }
+    const kd = Math.min(d, R), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
+    kn.style.transform = `translate(${ux * kd}px,${uy * kd}px)`;
+    const n = d / R, dead = 0.14, m = n < dead ? 0 : Math.min(1, (n - dead) / (0.85 - dead)); // full speed a bit before the rim
+    joy.x = ux * m; joy.y = -uy * m;
+  };
+  const start = (e, float) => {
+    STICK.id = e.pointerId;
+    const [cx, cy] = rest();
+    if (float) { STICK.tx = e.clientX - cx; STICK.ty = e.clientY - cy; STICK.ox = e.clientX; STICK.oy = e.clientY; } // the stick comes to your thumb
+    else { STICK.tx = STICK.ty = 0; STICK.ox = cx; STICK.oy = cy; }
+    place(); st.classList.add('on'); move(e);
+  };
+  const end = e => { if (e.pointerId !== STICK.id) return; STICK.id = null; joy.x = joy.y = 0; kn.style.transform = ''; STICK.tx = STICK.ty = 0; place(); st.classList.remove('on'); };
+  st.addEventListener('pointerdown', e => { if (STICK.id !== null) return; try { st.setPointerCapture(e.pointerId); } catch (err) {} start(e, false); e.preventDefault(); });
+  addEventListener('pointermove', e => { if (e.pointerId === STICK.id) move(e); });
+  addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  STICK.float = e => { // called by the 3D view: a touch in the lower-left area drives the stick
+    if (STICK.id !== null || e.pointerType !== 'touch' || $('pads').hidden) return false;
+    if (e.clientX > innerWidth * 0.42 || e.clientY < innerHeight * 0.38) return false;
+    start(e, true); return true;
+  };
 }
 // drag on the 3D view (finger or mouse) to turn the camera left/right and raise/lower it
 const camDrag = { id: null, x: 0, y: 0, hold: 0 };
@@ -5577,6 +5603,7 @@ const camDrag = { id: null, x: 0, y: 0, hold: 0 };
   const cv = renderer.domElement;
   cv.style.touchAction = 'none';
   cv.addEventListener('pointerdown', e => {
+    if (!paused && STICK.float(e)) { try { cv.setPointerCapture(e.pointerId); } catch (err) {} return; }
     if (camDrag.id !== null || paused || !(phase === 'city' || phase === 'station')) return;
     camDrag.id = e.pointerId; camDrag.x = e.clientX; camDrag.y = e.clientY; camDrag.hold = 99;
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
@@ -5943,7 +5970,7 @@ fitScreen();
 // let go of every key and the joystick when the page loses focus, so nothing stays stuck
 function releaseInput() {
   for (const k in keys) keys[k] = false;
-  joy.x = joy.y = 0; $('knob').style.transform = '';
+  joy.x = joy.y = 0; $('knob').style.transform = ''; STICK.id = null; STICK.tx = STICK.ty = 0; $('stick').style.translate = ''; $('stick').classList.remove('on');
 }
 addEventListener('blur', releaseInput);
 // pause sound when the tab or app is in the background; avoid a big time jump on return
@@ -6568,9 +6595,21 @@ function botBuild(b) {
 function botSync() { // keep half of the made-up rivals in town (fewer as real players join and take their places)
   const names = new Set(LB.rv.map(r => r.n));
   for (let i = BOTS.length - 1; i >= 0; i--) if (!names.has(BOTS[i].name)) { if (P.hitch === BOTS[i]) hitchOff(); city.remove(BOTS[i].root); BOTS.splice(i, 1); }
-  const want = Math.round(LB.rv.length / 2);
+  // how many are on drifts slowly between about a third and two thirds, one player joining or leaving at a time, like a real server
+  const N = LB.rv.length;
+  if (BOTS.want == null) { BOTS.want = Math.round(N * rnd(0.42, 0.55)); BOTS.goal = BOTS.want; }
+  if (Math.random() < 0.06) BOTS.goal = Math.round(N * rnd(0.33, 0.65));
+  if (BOTS.want !== BOTS.goal && Math.random() < 0.45) BOTS.want += Math.sign(BOTS.goal - BOTS.want);
+  else if (Math.random() < 0.15) BOTS.want += Math.random() < 0.5 ? -1 : 1; // someone pops in or out
+  BOTS.want = clamp(BOTS.want, Math.round(N * 0.25), Math.round(N * 0.75));
+  const leave = () => { // the one who logs off: never the bike you sit on, and if possible someone out of sight
+    const far = BOTS.filter(o => o !== P.hitch && !o.root.visible), pick = far.length ? pickR(far) : BOTS.find(o => o !== P.hitch);
+    if (!pick) return false; BOTS.splice(BOTS.indexOf(pick), 1); city.remove(pick.root); return true;
+  };
+  if (BOTS.length && BOTS.length === BOTS.want && Math.random() < 0.12) leave(); // and now and then one leaves while another joins
+  const want = BOTS.want;
   if (BOTS.length < want) { const have = new Set(BOTS.map(b => b.name)), pool = LB.rv.filter(r => !have.has(r.n)).sort(() => Math.random() - 0.5); while (BOTS.length < want && pool.length) BOTS.push(botMake(pool.pop().n)); }
-  while (BOTS.length > want) { const o = BOTS.pop(); if (P.hitch === o) hitchOff(); city.remove(o.root); }
+  while (BOTS.length > want) if (!leave()) break;
 }
 function botEmo(b, e) { if (b.emo) b.root.remove(b.emo); b.emo = mpEmoSprite(e); b.root.add(b.emo); b.emoT = 2.8; if (e === '👋') b.waveT = 2.2; }
 function botStep(dt) {
