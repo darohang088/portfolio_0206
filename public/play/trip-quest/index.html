@@ -4180,9 +4180,15 @@ function hitchOff() {
   const c = P.hitch; if (!c) return;
   P.hitch = null; c.free.unshift(c.mine); c.mine = null; c.hold = 99;
   city.add(hero.g); sitPoseOf(hero, false); hero.helmet.visible = false; hero.g.rotation.set(0, 0, 0);
-  const [rx, rz] = roadAt(c.r, c.s), l = Math.hypot(c.ox, c.oz) || 1, out = c.r.w / 2 + 1.4;
-  [P.x, P.z] = collide(rx + c.ox / l * out, rz + c.oz / l * out, 0.7); P.yaw = P.camYaw = c.yaw; P.camD = null;
-  hero.g.position.set(P.x, 0, P.z); ding(523, 784); say('', 'You hopped off. អរគុណ! Thank you, driver!', 2.2); updateHud();
+  if (c.bot) { // a leaderboard player's bike: step off to the roadside, and they wait a moment
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), out = c.r.w * 0.26 + 1.4;
+    [P.x, P.z] = collide(c.x - fz * out, c.z + fx * out, 0.7); c.waitT = Math.max(c.waitT, 3);
+  } else { const [rx, rz] = roadAt(c.r, c.s), l = Math.hypot(c.ox, c.oz) || 1, out = c.r.w / 2 + 1.4; [P.x, P.z] = collide(rx + c.ox / l * out, rz + c.oz / l * out, 0.7); }
+  P.yaw = P.camYaw = c.yaw; P.camD = null;
+  hero.g.position.set(P.x, 0, P.z); ding(523, 784);
+  if (c.bot) { botEmo(c, '👋'); say(c.name + ' 👋', LANG === 'km' ? 'ជួបគ្នាពេលក្រោយ! អរគុណដែលជិះជាមួយ!' : 'See you around! Thanks for riding with me!', 2.5); }
+  else say('', 'You hopped off. អរគុណ! Thank you, driver!', 2.2);
+  updateHud();
 }
 // ---- run dust + jump ----
 const dustMat = new T.MeshBasicMaterial({ color: 0xe8d0a8, transparent: true, opacity: 0.75, depthWrite: false });
@@ -5666,17 +5672,22 @@ ONLINE.me = (() => { // a random id and secret for this browser, made once
 const sbFetch = (path, opt = {}) => fetch(ONLINE.url + '/rest/v1/' + path, Object.assign({ headers: { apikey: ONLINE.key, 'Content-Type': 'application/json' } }, opt));
 async function onlineLoad() {
   try {
-    const r = await sbFetch('scores?select=id,name,riel,stamps,score,updated_at&order=score.desc&limit=100');
+    const r = await sbFetch('scores?select=id,name,riel,stamps,score,bonus_riel,pin_to,pin_pct,updated_at&order=score.desc&limit=100');
     if (!r.ok) return;
     const seen = new Set();
     let live = 0; const rows = await r.json();
     for (const d of rows) if (d.id !== ONLINE.me.id && Date.now() - Date.parse(d.updated_at) < 150000) live++;
     if (typeof MP !== 'undefined') MP.online = live + 1;
+    // a row pinned to another player always shows pin_pct of that player's points (set on the server)
+    const base = id => { if (id === ONLINE.me.id) return myRawScore(); const t = rows.find(x => x.id === id); return t ? t.score + Math.floor(Math.max(0, t.bonus_riel | 0) / 100) : 0; };
+    const pinned = d => d.pin_to && d.pin_pct > 0 && d.pin_to !== d.id && base(d.pin_to) ? Math.round(base(d.pin_to) * d.pin_pct) : 0;
+    ONLINE.pinS = 0;
     for (const d of rows) {
-      if (d.id === ONLINE.me.id) continue;
+      const bon = Math.max(0, d.bonus_riel | 0); // prize riel given from the server, kept apart so the game's own saves never wipe it
+      if (d.id === ONLINE.me.id) { ONLINE.bonus = bon; ONLINE.pinS = pinned(d); continue; }
       seen.add(d.id);
       const o = ONLINE.real.get(d.id) || { real: true, c: AV_COL[parseInt(d.id.slice(0, 2), 16) % AV_COL.length], mv: 0, last: 0 };
-      Object.assign(o, { on: Date.now() - Date.parse(d.updated_at) < 150000, n: clean(d.name) || 'Traveler', s: d.score, riel: d.riel, st: d.stamps }); ONLINE.real.set(d.id, o);
+      Object.assign(o, { on: Date.now() - Date.parse(d.updated_at) < 150000, n: clean(d.name) || 'Traveler', s: d.score + Math.floor(bon / 100), riel: d.riel + bon, st: d.stamps }); const pn = pinned(d); if (pn) Object.assign(o, { riel: Math.max(0, o.riel + (pn - o.s) * 100), s: pn }); ONLINE.real.set(d.id, o);
     }
     for (const id of [...ONLINE.real.keys()]) if (!seen.has(id)) ONLINE.real.delete(id);
   } catch (e) {}
@@ -5702,7 +5713,8 @@ function lbInit() {
   LB.rv = order.map((ni, i) => ({ n: RIVAL_NAMES[ni], c: AV_COL[ni % AV_COL.length], m: 1, mt: 1, so: (ni * 7 % 4) - 1, mv: 0, last: 0 }));
   LB.base = 0; LB.nextT = 0;
 }
-const myScore = () => Math.max(0, Math.floor((P.money - moneyPend) / 100)) + P.got * 800 + Math.floor(P.xp);
+const myRawScore = () => Math.max(0, Math.floor((P.money - moneyPend) / 100)) + Math.floor((ONLINE.bonus || 0) / 100) + P.got * 800 + Math.floor(P.xp);
+const myScore = () => ONLINE.pinS || myRawScore();
 // where the player should sit: low at first, climbing with play time, sometimes a lucky top-10 minute, number 1 after 15 minutes
 function lbTarget() {
   const tm = elapsed / 60, N = LB.rv.length + ONLINE.real.size + 1;
@@ -5750,7 +5762,7 @@ function lbRows() {
 }
 // believable riel and stamps behind a rival's score
 function lbDetail(r) {
-  if (r.me) return { st: P.got, riel: Math.max(0, P.money - moneyPend) };
+  if (r.me) return { st: P.got, riel: Math.max(0, Math.max(0, P.money - moneyPend) + (ONLINE.bonus || 0) + (myScore() - myRawScore()) * 100) };
   if (r.real) return { st: r.st, riel: r.riel };
   let st = clamp(Math.round(P.got * Math.pow(r.m, 0.8) + r.so), 0, STOPS.length);
   while (st > 0 && r.s - st * 800 < 15) st--;
@@ -6555,10 +6567,10 @@ function botBuild(b) {
 }
 function botSync() { // keep half of the made-up rivals in town (fewer as real players join and take their places)
   const names = new Set(LB.rv.map(r => r.n));
-  for (let i = BOTS.length - 1; i >= 0; i--) if (!names.has(BOTS[i].name)) { city.remove(BOTS[i].root); BOTS.splice(i, 1); }
+  for (let i = BOTS.length - 1; i >= 0; i--) if (!names.has(BOTS[i].name)) { if (P.hitch === BOTS[i]) hitchOff(); city.remove(BOTS[i].root); BOTS.splice(i, 1); }
   const want = Math.round(LB.rv.length / 2);
   if (BOTS.length < want) { const have = new Set(BOTS.map(b => b.name)), pool = LB.rv.filter(r => !have.has(r.n)).sort(() => Math.random() - 0.5); while (BOTS.length < want && pool.length) BOTS.push(botMake(pool.pop().n)); }
-  while (BOTS.length > want) city.remove(BOTS.pop().root);
+  while (BOTS.length > want) { const o = BOTS.pop(); if (P.hitch === o) hitchOff(); city.remove(o.root); }
 }
 function botEmo(b, e) { if (b.emo) b.root.remove(b.emo); b.emo = mpEmoSprite(e); b.root.add(b.emo); b.emoT = 2.8; if (e === '👋') b.waveT = 2.2; }
 function botStep(dt) {
@@ -6571,7 +6583,7 @@ function botStep(dt) {
     else {
       const want = b.ride ? 8.5 : 2.1; let go = want;
       if (b.ride) for (const c of TRAFFIC) { const dx = c.x - b.x, dz = c.z - b.z; if (dx * dx + dz * dz < 64 && dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw) > 0) { go = 0; break; } }
-      if (b.ride && Math.hypot(P.x - b.x, P.z - b.z) < 4) go = 0;
+      if (b.ride && P.hitch !== b && Math.hypot(P.x - b.x, P.z - b.z) < 4) go = 0;
       b.sp += (go - b.sp) * (1 - Math.exp(-3 * dt));
       b.s += b.sp * dt * b.dir; moving = b.sp > 0.3;
       if (b.s < 2 || b.s > b.r.len - 2) { b.dir = -b.dir; b.s = clamp(b.s, 2, b.r.len - 2); }
@@ -6583,7 +6595,7 @@ function botStep(dt) {
     if (b.x === 0 && b.z === 0) { b.x = nx; b.z = nz; b.yaw = Math.atan2(fx, fz); }
     const k = 1 - Math.exp(-6 * dt); b.x += (nx - b.x) * k; b.z += (nz - b.z) * k;
     const dp = Math.hypot(P.x - b.x, P.z - b.z);
-    const face = !moving && dp < 8 ? Math.atan2(P.x - b.x, P.z - b.z) : Math.atan2(fx, fz);
+    const face = !moving && dp < 8 && P.hitch !== b ? Math.atan2(P.x - b.x, P.z - b.z) : Math.atan2(fx, fz);
     b.yaw += angDiff(face, b.yaw) * (1 - Math.exp(-5 * dt));
     // only the ones near you are drawn
     const vis = dp < 75 && !ROOM.in;
@@ -6610,7 +6622,22 @@ function botReply(k, b) {
     if (b) say(b.name + ' 👋', LANG === 'km' ? pickR(BOT_KM) : pickR(BOT_EN), 2.5);
   }, 700);
 }
-function botInter() { if (phase !== 'city' || P.ride || P.hitch) return []; const out = []; BOTS.forEach(b => { if (b.c && b.root.visible && Math.hypot(b.x - P.x, b.z - P.z) < 4.5) out.push([b, b.name + (LANG === 'km' ? ' · គ្រវីដៃ' : ' · say hi'), () => { P.yaw = Math.atan2(b.x - P.x, b.z - P.z); mpReact(0, 'bot'); botReply(0, b); }, 'WAVE', 4.5]); }); return out; }
+function botInter() {
+  if (phase !== 'city' || P.ride || P.hitch) return []; const out = [];
+  BOTS.forEach(b => {
+    if (!b.c || !b.root.visible || Math.hypot(b.x - P.x, b.z - P.z) >= 4.5) return;
+    if (b.veh) out.push([b, b.name + (LANG === 'km' ? ' · ជិះជាមួយ' : ' · ride along'), () => botHitch(b), 'RIDE', 4.5]);
+    else out.push([b, b.name + (LANG === 'km' ? ' · គ្រវីដៃ' : ' · say hi'), () => { P.yaw = Math.atan2(b.x - P.x, b.z - P.z); mpReact(0, 'bot'); botReply(0, b); }, 'WAVE', 4.5]);
+  });
+  return out;
+}
+// hop on the back of a leaderboard player's bike: free, they are friends, and you get off wherever you like
+function botHitch(b) {
+  const st = MOTOS[b.model].seat;
+  Object.assign(b, { bot: true, type: 'moto', g: b.veh.g, free: [[st[0], st[1] + 0.04, st[2] - 0.62, 0]], mine: null, hold: 0 });
+  b.waitT = 0; hitchOn(b); botEmo(b, '👍');
+  setTimeout(() => { if (P.hitch === b) say(b.name + ' 👋', LANG === 'km' ? pickR(['ឡើងមក! កាន់ឲ្យជាប់ណា!', 'ទៅដើរលេងជាមួយគ្នា!', 'ឡើងជិះ ខ្ញុំជូនដើរលេង!']) : pickR(['Hop on! Hold on tight!', "Let's ride around town together!", 'Jump on, I will show you around!']), 3); }, 900);
+}
 MERGE_G.forEach(mergeStatic);
 city.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
 // people, monkeys and traffic are small: past 110 m they are lost in the haze, so skip them
