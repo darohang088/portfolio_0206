@@ -501,6 +501,89 @@ body.station #sndCity{display:inline-flex}
 .brow.t1 .r{color:#ffd34a}.brow.t2 .r{color:#d8dde6}.brow.t3 .r{color:#e0a070}
 @media(max-width:600px){.board{padding:16px 12px 10px}.brow{grid-template-columns:28px 28px 1fr auto;gap:8px;padding:6px 8px}.brow .av{width:28px;height:28px}.brow .nm b{font-size:14px}.pod b{font-size:12px}}
 #spdBox.brk{background:rgba(200,40,40,.75);border-color:#ff8a7a}#spdBox.brk b{color:#fff}
+/* phones (portrait): messages are a small strip just above the bottom buttons, so the map, the road and your character stay in view */
+@media(max-width:600px) and (orientation:portrait){
+  .talk,body.city .talk,body.racing .talk,body.station .talk,body:not(.city):not(.racing) .talk{top:auto!important;bottom:calc(206px + env(safe-area-inset-bottom))!important;left:10px!important;right:84px!important;width:auto!important;max-height:none;
+    padding:6px 10px!important;border-radius:12px;font-size:12.5px!important;line-height:1.35!important;background:rgba(24,18,12,.78)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;transform:translateY(6px)!important;z-index:6}
+  .talk.show,body.city .talk.show,body.racing .talk.show,body.station .talk.show{transform:translateY(0)!important}
+  .talk b{display:inline!important;margin:0 6px 0 0!important;padding:1px 7px!important;font-size:9.5px!important;letter-spacing:.5px;vertical-align:1px}
+  .talk span{display:inline!important}
+}
+/* phones on their side: the reaction button sits beside the joystick instead of on the profile card */
+@media(max-height:520px) and (orientation:landscape){#emoBtn{bottom:calc(14px + env(safe-area-inset-bottom))!important;left:calc(max(14px,env(safe-area-inset-left)) + 128px)!important}#emoTray{bottom:calc(66px + env(safe-area-inset-bottom))!important;left:calc(max(14px,env(safe-area-inset-left)) + 128px)!important}}
+/* phones held upright: ask to turn the phone sideways for a bigger view */
+#rotOv{position:fixed;inset:0;z-index:10000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;background:radial-gradient(circle at 50% 35%,#3a2a14,#120c06 75%);color:#fff3da}
+@media(orientation:portrait) and (max-width:600px) and (pointer:coarse){body:not(.rotok) #rotOv{display:flex}}
+#rotOv .ph{width:62px;height:104px;border:5px solid #ffd34a;border-radius:14px;position:relative;animation:rotPh 2.4s ease-in-out infinite;box-shadow:0 0 30px rgba(255,211,74,.35)}
+#rotOv .ph::after{content:'';position:absolute;left:50%;bottom:5px;width:14px;height:4px;margin-left:-7px;border-radius:3px;background:#ffd34a}
+@keyframes rotPh{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+#rotOv h2{margin:10px 0 0;font:800 24px var(--ui);color:#ffd34a}
+#rotOv p{margin:0;font:600 15px/1.45 var(--ui);max-width:300px}
+#rotOv p.km{font-size:14px;color:#e8d8b8}
+#rotOv small{font:500 12px/1.4 var(--ui);color:#b8a888;max-width:290px}
+#rotOv .btn{margin-top:6px}
+#rotOv .skip{background:none;border:0;color:#d8c8a8;font:600 14px var(--ui);text-decoration:underline;padding:10px;cursor:pointer}
+/* short sideways screens (phone browsers with toolbars, like Safari): compact pop-ups, the person on the left and the talk on the right */
+@media(max-height:520px) and (orientation:landscape){
+  .over{padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
+  .card{padding:10px 14px;border-radius:16px}
+  .card.wide{width:min(760px,100%)}
+  .rentc{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:12px;align-items:start}
+  .rentc>*{grid-column:2}
+  .rentc>.npc{grid-column:1;grid-row:1/span 4;flex-direction:column;align-items:center;text-align:center;gap:4px}
+  .rentc>.npc br{display:none}.rentc>.npc .tag{display:block;font-size:10px;line-height:1.25;margin-top:2px}
+  .npc .portrait{width:52px;height:52px}.npc b{font-size:15px;line-height:1.2}
+  .say{margin:0 0 6px;padding:7px 10px}
+  .say b{font-size:15px;line-height:1.4}.say span{font-size:13px;line-height:1.35}
+  .ticket{margin:4px 0 2px;padding:6px 10px;font-size:12px}.ticket b{font-size:14px}
+  .chbtns{gap:8px}.chbtns .btn{min-height:36px;margin-top:6px;padding:5px 18px;font-size:14px}
+  .card .hint{font-size:12px;margin:4px 0}
+}
+@media(max-height:400px) and (orientation:landscape){
+  #title .logo{font-size:30px}#title .logo .kick{display:none}#title .logo small{font-size:13px;margin-top:2px}
+  #title .card ul{display:none}#title .card p{font-size:13px}
+  #title .titlebtns .btn{margin-top:6px}
+  .rentc>.npc b{font-size:13px}
+  #pick .card>h2{font-size:17px}#pick .card>h2::after{display:none}
+  #pick .nameRow{grid-template-columns:auto minmax(0,320px);align-items:center;justify-content:center;gap:10px;margin:2px 0 6px}
+  #pick .nameIn input{min-height:36px;font-size:16px;padding:3px 12px}#pick .nameIn button{min-height:36px;min-width:36px;height:36px;width:36px}
+  #pick .picks{margin:4px 0}#pick .pick{padding:4px}#pick .pick svg{width:34px;height:44px}#pick .pick small{font-size:10px;line-height:1.2}
+  #pickInfo{display:none}#toBus{margin-top:6px}
+}
+@media(max-height:340px) and (orientation:landscape){
+  .card h2{font-size:17px}.card h1{font-size:22px}
+  .say b{font-size:14px}.say span{font-size:12px}
+  .npc .portrait{width:42px;height:42px}
+  .chbtns .btn,.btn{min-height:32px;padding:4px 16px;font-size:13px}
+}
+/* the page never scrolls or bounces (iPhone Safari too) */
+html,body{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none}
+/* phones on their side: a smaller game screen (profile card, map, buttons, messages) */
+@media(max-height:520px) and (orientation:landscape){
+  .hud2{transform:scale(.7);transform-origin:0 0}
+  #mini{transform:scale(.8);transform-origin:100% 0}#sndCity{transform:scale(.85);transform-origin:100% 0;top:calc(84px + env(safe-area-inset-top))}
+  .stick{transform:scale(.85);transform-origin:0 100%}
+  .btns{transform:scale(.8);transform-origin:100% 100%}
+  #emoBtn{left:calc(max(14px,env(safe-area-inset-left)) + 108px)!important;transform:scale(.85);transform-origin:0 100%}
+  body.city .talk,body.racing .talk,body.station .talk{left:calc(max(14px,env(safe-area-inset-left)) + min(290px,42vw) * .7 + 8px)!important;right:calc(max(10px,env(safe-area-inset-right)) + 88px)!important;font-size:12px!important;line-height:1.35!important;padding:6px 10px!important;
+    display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .talk b{display:inline!important;margin:0 6px 0 0!important;padding:1px 7px!important;font-size:9.5px!important;vertical-align:1px}
+  .talk span{display:inline!important}
+  #rankBar,.rankBar{font-size:12px}
+}
+@media(max-height:400px) and (orientation:landscape){
+  .hud2{transform:scale(.6)}
+  #mini{transform:scale(.7)}#sndCity{top:calc(72px + env(safe-area-inset-top))}
+  .stick{transform:scale(.76)}.btns{transform:scale(.72)}
+  #emoBtn{left:calc(max(14px,env(safe-area-inset-left)) + 96px)!important;transform:scale(.78)}
+  body.city .talk,body.racing .talk,body.station .talk{left:calc(max(14px,env(safe-area-inset-left)) + min(290px,42vw) * .6 + 8px)!important;right:calc(max(10px,env(safe-area-inset-right)) + 76px)!important}
+}
+/* phones held upright: a smaller profile card and map too */
+@media(max-width:600px) and (orientation:portrait){
+  .hud2{transform:scale(.8);transform-origin:0 0}
+  #mini{transform:scale(.85);transform-origin:100% 0}
+}
 </style>
 </head>
 <body>
@@ -641,6 +724,15 @@ body.station #sndCity{display:inline-flex}
   </div>
 </div>
 <div class="pzwin" id="puzWin" hidden></div>
+<div id="rotOv" role="dialog" aria-label="Turn your phone sideways">
+  <div class="ph"></div>
+  <h2>Turn your phone sideways</h2>
+  <p>The game is bigger and easier to play this way.</p>
+  <p class="km" lang="km">សូមបង្វិលទូរស័ព្ទផ្តេក ដើម្បីលេងបានស្រួល និងឃើញធំជាង។</p>
+  <button class="btn" id="rotGo" hidden>TURN SIDEWAYS</button>
+  <small id="rotTip">If the screen does not turn, switch off rotation lock (Portrait Lock) on your phone.</small>
+  <button class="skip" id="rotSkip">Play upright anyway · លេងបញ្ឈរ</button>
+</div>
 <div class="over" id="mapOv" hidden>
   <div class="mapbox">
     <div class="top"><h2 style="margin:0;color:var(--gold);font-size:22px">Map</h2><div class="mapctl"><button class="btn-s" id="zOut" aria-label="Zoom out">&minus;</button><button class="btn-s" id="zIn" aria-label="Zoom in">+</button><button class="btn-s" id="zMe">Me</button><button class="btn-s" id="mapClose">Close</button></div></div>
@@ -5801,6 +5893,21 @@ function fitScreen() {
 }
 addEventListener('resize', fitScreen);
 addEventListener('orientationchange', () => setTimeout(fitScreen, 250));
+// iPhone Safari still drags the page around: stop it, except inside an open pop-up that has more to show
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.over')) e.preventDefault(); }, { passive: false });
+['gesturestart', 'gesturechange', 'dblclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); });
+// sideways play on phones: Android can go full screen and turn itself; iPhone players turn the phone
+{
+  const canLock = !!(screen.orientation && screen.orientation.lock && (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen));
+  try { if (sessionStorage.getItem('tripquest.upright')) document.body.classList.add('rotok'); } catch (e) {}
+  const goWide = async () => {
+    try { const el = document.documentElement; if (!document.fullscreenElement) await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen()); await screen.orientation.lock('landscape'); } catch (e) {}
+    setTimeout(fitScreen, 300);
+  };
+  if (canLock) { $('rotGo').hidden = false; $('rotGo').onclick = goWide; }
+  $('rotSkip').onclick = () => { document.body.classList.add('rotok'); try { sessionStorage.setItem('tripquest.upright', '1'); } catch (e) {} setTimeout(fitScreen, 100); };
+}
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (Math.abs(visualViewport.height - renderer.domElement.clientHeight) > 2) fitScreen(); });
 fitScreen();
 // let go of every key and the joystick when the page loses focus, so nothing stays stuck
