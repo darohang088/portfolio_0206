@@ -358,6 +358,7 @@ body.city .talk.show{transform:translateY(0)}
 html,body{height:100%;height:100dvh;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button{touch-action:manipulation}
 .pads button,.stick{touch-action:none}
+#rankBar,#miniBoard,#boardOv{display:none!important}
 #rideAsk{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;width:min(340px,calc(100vw - 24px));padding:12px 14px;border-radius:18px;background:rgba(28,20,12,.94);border:2px solid #f2c76b;color:#fff8ec;font:600 15px var(--ui);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.45)}#rideAsk b{display:block;font-size:18px;color:#f2c76b}#rideAsk span{display:block;margin:2px 0 10px}#rideAsk div{display:flex;gap:8px}#rideAsk button{flex:1;min-height:44px;border-radius:12px;border:0;font:700 15px var(--ui);cursor:pointer}#rideAsk .no{background:rgba(255,255,255,.14);color:#fff}#rideAsk .yes{background:linear-gradient(#ffe7a6,#f2b444);color:#2a1806}
 .stick{transition:translate .18s ease-out,opacity .2s}.stick.on{transition:opacity .2s;opacity:1;border-color:#fff3d6}.stick.on .knob{background:rgba(242,199,107,.45)}
 /* the joystick keeps its round shape; the action button shrinks and wraps instead */
@@ -654,7 +655,7 @@ html,body{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:
 </div>
 <button id="emoBtn" aria-label="Reactions and players online"><span class="emo">😊</span><span class="on"><i></i><b id="onN">1</b></span></button>
 <div id="emoTray" hidden></div>
-<div class="keys" id="keys" hidden>Move: WASD or arrows &middot; Drag: turn camera &middot; Shift: run &middot; Space: jump &middot; E: talk / action &middot; B: bag &middot; M: map &middot; Q: missions &middot; 1-8: react &middot; L: leaderboard</div>
+<div class="keys" id="keys" hidden>Move: WASD or arrows &middot; Drag: turn camera &middot; Shift: run &middot; Space: jump &middot; E: talk / action &middot; B: bag &middot; M: map &middot; Q: missions &middot; 1-8: react</div>
 <div class="flash" id="flash"></div>
 
 <div class="over" id="title">
@@ -5640,7 +5641,6 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); jump(); }
   if (e.code === 'KeyV' && phase === 'bus') $('viewBtn').click();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.run = true;
-  if (e.code === 'KeyL') { if (LB.open) closeBoard(); else if (!paused) openBoard(); }
   if (e.code === 'KeyM') { if (!$('mapOv').hidden) { hide('mapOv'); paused = false; } else openMap(); }
 });
 addEventListener('keyup', e => { if (kmap[e.code]) keys[kmap[e.code]] = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.run = false; });
@@ -5876,6 +5876,7 @@ function lbDetail(r) {
   return { st, riel: Math.max(500, Math.round((r.s - st * 800) * 100 / 500) * 500) };
 }
 function lbMoved(now, was, rows) {
+  return; // no rank pop-ups while the leaderboard is switched off
   $('rankBar').classList.remove('bump'); void $('rankBar').offsetWidth; $('rankBar').classList.add('bump');
   if (now === 1 && !LB.won) { LB.won = true; say('LEADERBOARD', 'You are number 1 in Siem Reap! ' + rows[1].n + ' is right behind you.', 5); ding(784, 1175); return; }
   if (LB.msgT > performance.now() || $('talk').classList.contains('show')) return;
@@ -5904,6 +5905,7 @@ function lbRender(rows) {
     return `<div class="brow${r.me ? ' me' : ''}"><span class="r">${rk}</span>${avHTML(r)}<span class="nm"><b>${r.n}${r.me ? '<span class="you">YOU</span>' : ''}${mv}</b><small>${fmt(d.riel)} ៛ · ${d.st} stamps</small></span><span class="sc">${fmt(r.s)}<small>pts</small></span></div>`; }).join('');
 }
 function openBoard() {
+  return; // the leaderboard is switched off
   if (phase !== 'city' || LB.open) return;
   LB.open = true; paused = true; show('boardOv'); lbStep(0);
   if (ONLINE.fetchT < 45) { ONLINE.fetchT = 60; onlineLoad().then(() => LB.open && lbStep(0)); }
@@ -6567,7 +6569,7 @@ function mpPeer(id, d) {
 }
 function mpRecv(ev, d) {
   if (!d || typeof d.i !== 'string' || d.i === MP_ID || d.i.length > 16) return;
-  if (ev === 'x') { const p = MP.peers.get(d.i); if (p) p.seen = Math.min(p.seen, performance.now() - 9000); if (P.hitch && P.hitch.mp && P.hitch.peer.id === d.i) hitchOff('gone'); return; }
+  if (ev === 'x') { const p = MP.peers.get(d.i), mine = (P.hitch && P.hitch.mp && P.hitch.peer === p) || MP.pax === d.i; if (p) p.seen = Math.min(p.seen, performance.now() - (mine ? 5000 : 9000)); return; } // (moving into the next square also says 'x': a real drop is caught by the 10 s timeout)
   if (ev === 'rq' || ev === 'ra' || ev === 'rx') { mpRideMsg(ev, d); return; }
   if (ev === 'p') {
     if (![d.x, d.z, d.r].every(Number.isFinite) || Math.abs(d.x) > 5000 || Math.abs(d.z) > 5000) return;
@@ -6851,7 +6853,6 @@ function stepRays(t) { RAYS.forEach(m => { m.rotation.y = Math.atan2(camera.posi
 buildMapLayer(); buildHero(); hero.g.position.set(0, 0, 40); setUI('title');
 chunkCity(); setInterval(chunkCheck, 1000);
 $('load').textContent = 'Ready!'; $('toPick').disabled = false; showSaveOnTitle();
-window.__dbg = s => eval(s); // TQDBG
 window.TQ = { jump: () => jump(), state: () => ({ y: P.y, phase, x: P.x, z: P.z, ride: P.ride && P.ride.type, money: P.money, got: P.got, busD: bus.d }), tp: (x, z) => { P.x = x; P.z = z; if (P.ride) { P.ride.x = x; P.ride.z = z; } }, coinAt: i => { const c = ccoins[i].m.position; return [c.x, c.z]; } };
 requestAnimationFrame(loop);
 }
