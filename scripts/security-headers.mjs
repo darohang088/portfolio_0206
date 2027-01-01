@@ -29,11 +29,14 @@ async function walk(dir) {
     // Trip Quest (public/play/trip-quest) loads three.js from CDNs, Google Fonts, and its Supabase project for online play.
     const tripQuest = route.startsWith('/play/trip-quest/');
     const supabase = 'hicylfouxbaoahrxkbcq.supabase.co';
+    // Cloudflare Web Analytics adds this script on hangdaro.com and sends visits to our own /cdn-cgi/rum.
+    // Keep it off the owner sign-in page and the private build install links.
+    const analytics = ['/share.html', '/install.html'].includes(route) ? '' : ' https://static.cloudflareinsights.com';
     const scriptHosts = tripQuest ? ' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com' : '';
     const styleHosts = tripQuest ? ' https://fonts.googleapis.com' : '';
     const fontHosts = tripQuest ? ' https://fonts.gstatic.com' : '';
     const connect = route === '/khqr.html' ? "'self' https:" : tripQuest ? `'self' https://${supabase} wss://${supabase}` : "'self'";
-    const policy = `default-src 'self'; script-src 'self'${scriptHosts} ${hashes.join(' ')}; script-src-attr 'none'; style-src 'self' 'unsafe-inline'${styleHosts}; img-src 'self' data: blob:; font-src 'self'${fontHosts}; connect-src ${connect}; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'${exceptions}`;
+    const policy = `default-src 'self'; script-src 'self'${analytics}${scriptHosts} ${hashes.join(' ')}; script-src-attr 'none'; style-src 'self' 'unsafe-inline'${styleHosts}; img-src 'self' data: blob:; font-src 'self'${fontHosts}; connect-src ${connect}; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'${exceptions}`;
     const aliases = new Set([route, route.replace(/\/index\.html$/, '/') || '/', route.replace(/\.html$/, '')]);
     if (route === '/install.html') aliases.add('/i/*');
     for (const alias of aliases) rules.push(alias, `  Content-Security-Policy: ${policy}`, '');

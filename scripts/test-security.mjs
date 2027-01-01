@@ -111,5 +111,9 @@ try {
   assert.ok(headers.split('\n').every(line => line.length <= 2000));
   assert.ok(headers.split('\n').filter(line => line.startsWith('/')).length <= 100);
   assert.ok(!headers.includes("script-src 'self' 'unsafe-inline'"));
+  // The analytics script is allowed on public pages only.
+  const policyFor = path => headers.split('\n')[headers.split('\n').indexOf(path) + 1];
+  for (const path of ['/', '/course']) assert.ok(policyFor(path).includes('https://static.cloudflareinsights.com'));
+  for (const path of ['/share', '/install', '/i/*']) assert.ok(policyFor(path).includes('Content-Security-Policy') && !policyFor(path).includes('cloudflareinsights'));
   console.log('Security checks passed: sessions, tampering, expiry, CSRF, rate-limit outages, request limits, authorization, logout and CSP limits.');
 } finally { rmSync(dir, { recursive: true, force: true }); }
