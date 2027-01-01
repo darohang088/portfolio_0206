@@ -509,9 +509,12 @@ export function startScene(cvs: HTMLCanvasElement, host: HTMLElement): () => voi
       console.error("Scene render failed", e);
     }
   };
+  // About 30 frames a second is plenty for slow pixel art, and halves the work on phones
+  // (or quarters it on 120 Hz screens).
+  const FRAME_MS = 30;
   const loop = (now: number) => {
     if (!running) return;
-    draw(now);
+    if (now - last >= FRAME_MS) draw(now);
     raf = requestAnimationFrame(loop);
   };
   const start = () => {

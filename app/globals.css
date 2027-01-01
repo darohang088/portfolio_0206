@@ -1634,7 +1634,7 @@ html[lang="km"] .rm-intro>p,html[lang="km"] .rm-tasks label,html[lang="km"] .rm-
 .arcade-card:hover{border-color:var(--gold-text);transform:translateY(-3px)}
 .arcade-card-art{position:relative;border-bottom:2px solid var(--line)}
 .arcade-card img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;image-rendering:pixelated}
-.arcade-card img[src$=".jpg"]{image-rendering:auto}
+.arcade-card img[src$=".webp"]{image-rendering:auto}
 .arcade-soon{position:absolute;top:12px;right:12px;padding:5px 10px;font-family:var(--f-pixel);font-size:13px;color:#1a1030;background:var(--gold);border:2px solid #1a1030;border-radius:6px;box-shadow:0 3px 0 #1a1030}
 .arcade-card.is-soon:hover{border-color:var(--line);transform:none}
 .arcade-card-body{display:flex;flex-direction:column;gap:10px;flex:1;padding:18px 20px 22px}

@@ -2,25 +2,28 @@
 
 // English is the default; Khmer is a full alternate. Text goes through t("English text"),
 // which looks it up in lib/i18n/km.ts. Missing entries fall back to English.
+// The Khmer text is big, so it is downloaded only when someone switches to Khmer.
 
 import { createContext, Fragment, useCallback, useContext, useState, type ReactNode } from "react";
-import { KM, KM_PATTERNS } from "./km";
 
 export type Lang = "en" | "km";
 type Vars = Record<string, string | number>;
+
+let km: typeof import("./kmPack") | null = null;
+export const loadedKm = () => km;
 
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: "en", setLang: () => {} });
 
 export function translate(lang: Lang, text: string, vars?: Vars): string {
   let out = text;
-  if (lang === "km") {
-    const hit = KM[text];
+  if (lang === "km" && km) {
+    const hit = km.KM[text];
     if (hit !== undefined) out = hit;
     else
-      for (const [re, km] of KM_PATTERNS) {
+      for (const [re, pattern] of km.KM_PATTERNS) {
         const m = re.exec(text);
         if (m) {
-          out = km.replace(/\$(\d)/g, (_, i: string) => m[Number(i)] ?? "");
+          out = pattern.replace(/\$(\d)/g, (_, i: string) => m[Number(i)] ?? "");
           break;
         }
       }
@@ -32,7 +35,8 @@ export function translate(lang: Lang, text: string, vars?: Vars): string {
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
 
-  const setLang = useCallback((l: Lang) => {
+  const setLang = useCallback(async (l: Lang) => {
+    if (l === "km" && !km) km = await import("./kmPack");
     try {
       localStorage.setItem("lang", l);
     } catch {}
@@ -58,16 +62,4 @@ export function useLang() {
     [lang],
   );
   return { lang, setLang, t, tr };
-}
-
-// Overlay translated data onto the English original: same shape, arrays matched by position.
-export function overlay<T>(base: T, over: unknown): T {
-  if (over === undefined || over === null) return base;
-  if (Array.isArray(base)) return base.map((b, i) => overlay(b, (over as unknown[])[i])) as T;
-  if (typeof base === "object" && base !== null) {
-    const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
-    for (const [k, v] of Object.entries(over as Record<string, unknown>)) out[k] = overlay(out[k], v);
-    return out as T;
-  }
-  return over as T;
 }

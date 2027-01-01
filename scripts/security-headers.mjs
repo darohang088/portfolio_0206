@@ -10,6 +10,11 @@ const base = [
   '  Permissions-Policy: camera=(self), microphone=(), geolocation=()',
 ];
 let rules = ['/*', ...base, ''];
+// Next.js puts a content hash in these file names, so browsers can keep them for good
+// instead of asking the server about every file on every page.
+rules.push('/_next/static/*', '  Cache-Control: public, max-age=31536000, immutable', '');
+// Pictures keep their names when they change, so browsers re-check them once a day.
+for (const dir of ['logos', 'apps', 'arcade', 'themes']) rules.push(`/${dir}/*`, '  Cache-Control: public, max-age=86400', '');
 async function walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);

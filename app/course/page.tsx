@@ -24,7 +24,7 @@ export default function CoursesPage() {
             <div className="course-catalog">
               <Link className="course-card" href="/course/flutter-with-ai">
                 <div className="course-card-poster">
-                  <img src="/logos/ic_flutter.png" alt="Flutter with AI — free beginner-friendly course taught in Khmer, with 20 class spots" width={1024} height={1280} />
+                  <img src="/logos/ic_flutter.webp" alt="Flutter with AI — free beginner-friendly course taught in Khmer, with 20 class spots" width={1024} height={1280} />
                 </div>
                 <div className="course-card-content">
                   <div className="course-card-tags"><span>No experience needed</span><span>Taught in Khmer</span><span>FREE for 20 learners</span></div>
